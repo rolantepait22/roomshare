@@ -1,0 +1,51 @@
+name: RoomShare Automatic Deployment
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract RoomShare ZIP
+        run: |
+          ZIP=$(find . -maxdepth 1 -iname 'RoomShare*.zip' | sort -V | tail -n 1)
+          test -n "$ZIP"
+          mkdir -p public
+          unzip -o "$ZIP" -d public
+          INDEX=$(find public -name index.html -type f | head -n 1)
+          test -n "$INDEX"
+          mkdir -p site
+          cp -a "$(dirname "$INDEX")/." site/
+          touch site/.nojekyll
+          test -f site/index.html
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy RoomShare
+        id: deployment
+        uses: actions/deploy-pages@v4
